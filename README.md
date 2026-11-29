@@ -137,7 +137,13 @@ The PD Publisher is the publicly accessible web site with listing and search fun
 v0.20.1 - work in progress
 * **Security: the Docker image disables the HotSpot Base64 intrinsic (`-XX:-UseBASE64Intrinsics`) as mitigation for CVE-2026-114938 ("Java2Shell").**
 * Fixed the nice name display of PINT exact match document types in the UI and in the exports
-* Updated to peppol-shared-ui 0.11.3
+* Updated to ph-commons 12.9.0
+* Updated to ph-web 11.5.2
+* Updated to ph-oton 10.9.0
+* Updated to ph-oton-bootstrap5 1.0.4
+* Updated to peppol-commons 13.3.0
+    * The SMP service group requests of the indexer no longer wait for an unlimited time if the SMP sends an HTTP `Retry-After` response header - a requested waiting time above 30 seconds now means no retry
+* Updated to peppol-shared-ui 0.11.4
 * Added the new secure page "Export participants by owner" that exports the participant IDs of a single owner (certificate subject without serial number) live as XML, JSON or CSV, in the same layout as the export of all participants
 
 v0.20.0 - 2026-10-22
