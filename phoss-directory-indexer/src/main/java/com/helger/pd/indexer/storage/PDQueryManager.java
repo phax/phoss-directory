@@ -20,8 +20,6 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -244,26 +242,17 @@ public final class PDQueryManager
   }
 
   /**
-   * A participant identifier following POLICY 1 of the "Peppol Policy for use of Identifiers":
-   * <ul>
-   * <li>Optionally prefixed with the only participant identifier scheme
-   * <code>iso6523-actorid-upis</code> and the <code>::</code> separator (case insensitive)</li>
-   * <li>A numeric identifier scheme (ICD) of exactly 4 digits, followed by a colon</li>
-   * <li>The identifier itself, 1 to 130 characters, only letters (a-z, A-Z), digits (0-9), minus
-   * (-), period (.), underscore (_) and tilde (~)</li>
-   * </ul>
-   * Examples: <code>0208:0123456789</code> and <code>iso6523-actorid-upis::0208:0123456789</code>.
-   * Only a generic query string that completely matches this expression is looked up as a
-   * participant identifier.
-   */
-  public static final String REGEX_PARTICIPANT_ID = "^(?:(?i:iso6523-actorid-upis)::)?([0-9]{4}):([A-Za-z0-9\\-._~]{1,130})$";
-  private static final Pattern PATTERN_PARTICIPANT_ID = Pattern.compile (REGEX_PARTICIPANT_ID);
-
-  /**
    * Create the query of the generic search field for a query string that is a complete participant
    * identifier. Without this, such a query string is executed as a "contains" query on all fields,
    * which is a leading wildcard search over the whole index and therefore very expensive, while the
    * user clearly looks for one specific participant.
+   * <p>
+   * The query string is parsed with the configured identifier factory (see
+   * {@link PDMetaManager#getIdentifierFactory()}), either as <code>scheme::value</code> or as a
+   * value of the default participant identifier scheme. It is only considered, if the resulting
+   * participant identifier uses the <code>iso6523-actorid-upis</code> scheme. The validity of the
+   * value (e.g. POLICY 1 of the "Peppol Policy for use of Identifiers") is therefore up to the
+   * identifier factory.
    * <p>
    * The returned query matches the participant with exactly this identifier, as well as all
    * business entities that list the identifier scheme and value as one of their identifiers. Its
@@ -271,33 +260,33 @@ public final class PDQueryManager
    * match entries that merely contain the value inside a longer value (e.g. a participant
    * <code>9925:be0123456789</code> for the query <code>0208:0123456789</code>).
    *
-   * @param aIdentifierFactory
-   *        The identifier factory to use. May not be <code>null</code>.
    * @param sQueryString
    *        The query string. May not be <code>null</code>.
-   * @return <code>null</code> if the query string does not match {@link #REGEX_PARTICIPANT_ID} or
-   *         is rejected by the identifier factory, so that the regular generic query should be
-   *         used.
+   * @return <code>null</code> if the query string is not a valid <code>iso6523-actorid-upis</code>
+   *         participant identifier, so that the regular generic query should be used.
    */
   @Nullable
-  public static IPDIndexQuery getParticipantIDGenericQuery (@NonNull final IIdentifierFactory aIdentifierFactory,
-                                                            @NonNull final String sQueryString)
+  public static IPDIndexQuery getParticipantIDGenericQuery (@NonNull final String sQueryString)
   {
-    ValueEnforcer.notNull (aIdentifierFactory, "IdentifierFactory");
     ValueEnforcer.notNull (sQueryString, "QueryString");
 
-    final Matcher aMatcher = PATTERN_PARTICIPANT_ID.matcher (sQueryString.trim ());
-    if (!aMatcher.matches ())
-      return null;
+    final IIdentifierFactory aIdentifierFactory = PDMetaManager.getIdentifierFactory ();
+    final String sLCQueryString = _lowerCase (sQueryString.trim ());
 
-    final String sICD = aMatcher.group (1);
-    final String sValue = _lowerCase (aMatcher.group (2));
-
-    // The expression only accepts the iso6523-actorid-upis scheme
-    final IParticipantIdentifier aPI = aIdentifierFactory.createParticipantIdentifier (PeppolIdentifierHelper.PARTICIPANT_SCHEME_ISO6523_ACTORID_UPIS,
-                                                                                       sICD + ':' + sValue);
+    // Either "scheme::value" or only the value of the default scheme
+    IParticipantIdentifier aPI = aIdentifierFactory.parseParticipantIdentifier (sLCQueryString);
     if (aPI == null)
+      aPI = aIdentifierFactory.createParticipantIdentifierWithDefaultScheme (sLCQueryString);
+    if (aPI == null || !aPI.hasScheme (PeppolIdentifierHelper.PARTICIPANT_SCHEME_ISO6523_ACTORID_UPIS))
       return null;
+
+    // The value layout is "ICD:value" - only the strict Peppol identifier factory enforces it
+    final String sPIValue = aPI.getValue ();
+    if (sPIValue.length () < 6 || sPIValue.charAt (4) != ':')
+      return null;
+
+    final String sICD = sPIValue.substring (0, 4);
+    final String sValue = sPIValue.substring (5);
 
     // The business entity declares the identifier: scheme and value must both match
     final PDIndexQueryBool.Builder aIdentifierBuilder = new PDIndexQueryBool.Builder ();
@@ -332,8 +321,7 @@ public final class PDQueryManager
     ValueEnforcer.notEmpty (sQueryString.trim (), "QueryString trimmed");
 
     // A complete participant identifier is looked up exactly instead of with a leading wildcard
-    final IPDIndexQuery aParticipantIDQuery = getParticipantIDGenericQuery (PDMetaManager.getIdentifierFactory (),
-                                                                            sQueryString);
+    final IPDIndexQuery aParticipantIDQuery = getParticipantIDGenericQuery (sQueryString);
     if (aParticipantIDQuery != null)
     {
       if (LOGGER.isDebugEnabled ())
