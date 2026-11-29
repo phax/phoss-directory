@@ -47,6 +47,7 @@ import com.helger.pd.indexer.storage.field.PDField;
 import com.helger.peppolid.IDocumentTypeIdentifier;
 import com.helger.peppolid.IParticipantIdentifier;
 import com.helger.peppolid.factory.IIdentifierFactory;
+import com.helger.peppolid.peppol.PeppolIdentifierHelper;
 
 import jakarta.annotation.Nullable;
 
@@ -241,6 +242,65 @@ public final class PDQueryManager
   }
 
   /**
+   * Create the query of the generic search field for a query string that is a complete participant
+   * identifier. Without this, such a query string is executed as a "contains" query on all fields,
+   * which is a leading wildcard search over the whole index and therefore very expensive, while the
+   * user clearly looks for one specific participant.
+   * <p>
+   * The query string is parsed with the configured identifier factory (see
+   * {@link PDMetaManager#getIdentifierFactory()}), either as <code>scheme::value</code> or as a
+   * value of the default participant identifier scheme. It is only considered, if the resulting
+   * participant identifier uses the <code>iso6523-actorid-upis</code> scheme. The validity of the
+   * value (e.g. POLICY 1 of the "Peppol Policy for use of Identifiers") is therefore up to the
+   * identifier factory.
+   * <p>
+   * The returned query matches the participant with exactly this identifier, as well as all
+   * business entities that list the identifier scheme and value as one of their identifiers. Its
+   * results are therefore always a subset of the results of the "contains" query. It does not
+   * match entries that merely contain the value inside a longer value (e.g. a participant
+   * <code>9925:be0123456789</code> for the query <code>0208:0123456789</code>).
+   *
+   * @param sQueryString
+   *        The query string. May not be <code>null</code>.
+   * @return <code>null</code> if the query string is not a valid <code>iso6523-actorid-upis</code>
+   *         participant identifier, so that the regular generic query should be used.
+   */
+  @Nullable
+  public static IPDIndexQuery getParticipantIDGenericQuery (@NonNull final String sQueryString)
+  {
+    ValueEnforcer.notNull (sQueryString, "QueryString");
+
+    final IIdentifierFactory aIdentifierFactory = PDMetaManager.getIdentifierFactory ();
+    final String sLCQueryString = _lowerCase (sQueryString.trim ());
+
+    // Either "scheme::value" or only the value of the default scheme
+    IParticipantIdentifier aPI = aIdentifierFactory.parseParticipantIdentifier (sLCQueryString);
+    if (aPI == null)
+      aPI = aIdentifierFactory.createParticipantIdentifierWithDefaultScheme (sLCQueryString);
+    if (aPI == null || !aPI.hasScheme (PeppolIdentifierHelper.PARTICIPANT_SCHEME_ISO6523_ACTORID_UPIS))
+      return null;
+
+    // The value layout is "ICD:value" - only the strict Peppol identifier factory enforces it
+    final String sPIValue = aPI.getValue ();
+    if (sPIValue.length () < 6 || sPIValue.charAt (4) != ':')
+      return null;
+
+    final String sICD = sPIValue.substring (0, 4);
+    final String sValue = sPIValue.substring (5);
+
+    // The business entity declares the identifier: scheme and value must both match
+    final PDIndexQueryBool.Builder aIdentifierBuilder = new PDIndexQueryBool.Builder ();
+    aIdentifierBuilder.add (PDField.IDENTIFIER_SCHEME.getExactMatchQuery (sICD), EPDIndexQueryOccur.FILTER);
+    aIdentifierBuilder.add (PDField.IDENTIFIER_VALUE.getExactMatchQuery (sValue), EPDIndexQueryOccur.FILTER);
+
+    // Either the participant itself, or a business entity declaring the identifier
+    final PDIndexQueryBool.Builder aBuilder = new PDIndexQueryBool.Builder ();
+    aBuilder.add (PDField.PARTICIPANT_ID.getExactMatchQuery (aPI), EPDIndexQueryOccur.SHOULD);
+    aBuilder.add (aIdentifierBuilder.build (), EPDIndexQueryOccur.SHOULD);
+    return aBuilder.build ();
+  }
+
+  /**
    * Create the query of the generic search field, that queries the "all fields" index field. The
    * matching itself is unchanged, but a match of a whole word is ranked higher than a match inside
    * a word, and a match in the name of the business entity is ranked higher than a match in any
@@ -259,6 +319,15 @@ public final class PDQueryManager
   {
     ValueEnforcer.notEmpty (sQueryString, "QueryString");
     ValueEnforcer.notEmpty (sQueryString.trim (), "QueryString trimmed");
+
+    // A complete participant identifier is looked up exactly instead of with a leading wildcard
+    final IPDIndexQuery aParticipantIDQuery = getParticipantIDGenericQuery (sQueryString);
+    if (aParticipantIDQuery != null)
+    {
+      if (LOGGER.isDebugEnabled ())
+        LOGGER.debug ("Generic query string '" + sQueryString + "' is a participant identifier - using an exact match");
+      return aParticipantIDQuery;
+    }
 
     // Split into terms - once per field, because the splitting is field based by definition
     final ICommonsList <String> aAllParts = getSplitIntoTerms (aIndex, CPDStorage.FIELD_ALL_FIELDS, sQueryString);

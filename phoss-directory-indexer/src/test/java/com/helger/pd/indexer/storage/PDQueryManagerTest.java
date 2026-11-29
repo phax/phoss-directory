@@ -17,9 +17,11 @@
 package com.helger.pd.indexer.storage;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
+import com.helger.pd.indexer.mgr.PDMetaManager;
 import com.helger.pd.indexer.searchindex.query.EPDIndexQueryOccur;
 import com.helger.pd.indexer.searchindex.query.IPDIndexQuery;
 import com.helger.pd.indexer.searchindex.query.PDIndexQueryBool;
@@ -70,5 +72,80 @@ public final class PDQueryManagerTest
     assertEquals (aExpected, PDQueryManager.getCountryCodeQuery ("EL"));
     assertEquals (aExpected, PDQueryManager.getCountryCodeQuery ("gr"));
     assertEquals (aExpected, PDQueryManager.getCountryCodeQuery ("el"));
+  }
+
+  private static IPDIndexQuery _createParticipantIDQuery (final String sICD, final String sValue)
+  {
+    final PDIndexQueryBool.Builder aIdentifierBuilder = new PDIndexQueryBool.Builder ();
+    aIdentifierBuilder.add (PDField.IDENTIFIER_SCHEME.getExactMatchQuery (sICD), EPDIndexQueryOccur.FILTER);
+    aIdentifierBuilder.add (PDField.IDENTIFIER_VALUE.getExactMatchQuery (sValue), EPDIndexQueryOccur.FILTER);
+
+    final PDIndexQueryBool.Builder aBuilder = new PDIndexQueryBool.Builder ();
+    aBuilder.add (PDField.PARTICIPANT_ID.getExactMatchQuery (PDMetaManager.getIdentifierFactory ().createParticipantIdentifierWithDefaultScheme (sICD +
+                                                                                                                                         ':' +
+                                                                                                                                         sValue)),
+                  EPDIndexQueryOccur.SHOULD);
+    aBuilder.add (aIdentifierBuilder.build (), EPDIndexQueryOccur.SHOULD);
+    return aBuilder.build ();
+  }
+
+  @Test
+  public void testGetParticipantIDGenericQuery ()
+  {
+    final IPDIndexQuery aExpected = _createParticipantIDQuery ("0208", "0123456789");
+
+    assertEquals (aExpected, PDQueryManager.getParticipantIDGenericQuery ("0208:0123456789"));
+    assertEquals (aExpected, PDQueryManager.getParticipantIDGenericQuery ("  0208:0123456789 "));
+    assertEquals (aExpected,
+                  PDQueryManager.getParticipantIDGenericQuery ("iso6523-actorid-upis::0208:0123456789"));
+    assertEquals (aExpected,
+                  PDQueryManager.getParticipantIDGenericQuery ("ISO6523-ACTORID-UPIS::0208:0123456789"));
+
+    // Participant identifiers are case insensitive
+    assertEquals (_createParticipantIDQuery ("9925", "be0123456789"),
+                  PDQueryManager.getParticipantIDGenericQuery ("9925:BE0123456789"));
+
+    // All the characters POLICY 1 allows
+    assertEquals (_createParticipantIDQuery ("0088", "az-09._~"),
+                  PDQueryManager.getParticipantIDGenericQuery ("0088:aZ-09._~"));
+
+    // Identifier of 1 and of 130 characters
+    assertEquals (_createParticipantIDQuery ("9915", "a"), PDQueryManager.getParticipantIDGenericQuery ("9915:a"));
+    final String s130 = "a".repeat (130);
+    assertEquals (_createParticipantIDQuery ("9915", s130),
+                  PDQueryManager.getParticipantIDGenericQuery ("9915:" + s130));
+  }
+
+  @Test
+  public void testGetParticipantIDGenericQueryNoParticipantID ()
+  {
+
+    // Regular search terms
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("acme"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("0123456789"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("BE0123456789"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("acme 0208:0123456789"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("0208:0123 456789"));
+
+    // Incomplete or malformed identifiers
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("0208"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("0208:"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("208:0123456789"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("02080:0123456789"));
+
+    // Characters POLICY 1 does not allow
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("0208:0123456789+"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("0208:0123/456789"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("0208:0123:456789"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("0208:0123*"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("0208:münchen"));
+
+    // Identifier longer than 130 characters
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("9915:" + "a".repeat (131)));
+
+    // Other or unknown identifier schemes
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("foo::0208:0123456789"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("busdox-actorid-upis::0208:0123456789"));
+    assertNull (PDQueryManager.getParticipantIDGenericQuery ("iso6523-actorid-upis:0208:0123456789"));
   }
 }

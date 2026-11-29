@@ -145,6 +145,7 @@ v0.20.1 - work in progress
     * The SMP service group requests of the indexer no longer wait for an unlimited time if the SMP sends an HTTP `Retry-After` response header - a requested waiting time above 30 seconds now means no retry
 * Updated to peppol-shared-ui 0.11.4
 * Added the new secure page "Export participants by owner" that exports the participant IDs of a single owner (certificate subject without serial number) live as XML, JSON or CSV, in the same layout as the export of all participants
+* A generic search for a complete `iso6523-actorid-upis` participant identifier (e.g. `0208:0123456789`) now uses an exact lookup of the participant and of business entities declaring that identifier, instead of an expensive "contains" search over all fields
 
 v0.20.0 - 2026-10-22
 * Extracted the client libraries `phoss-directory-client`, `phoss-directory-searchapi` and `phoss-directory-searchclient` into the new repository https://github.com/phax/peppol-directory-client, so that they no longer share the release cycle of the Directory server. They are continued there as v1.0.0, with the new Maven group ID `com.helger.peppol.directory` and renamed to `peppol-directory-client`, `peppol-directory-searchapi` and `peppol-directory-searchclient`. All package and class names are unchanged
