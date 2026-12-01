@@ -15,28 +15,35 @@
 # limitations under the License.
 #
 
-FROM --platform=$BUILDPLATFORM ubuntu:latest AS build
+FROM ubuntu:latest AS build
+
+# The released version to package - the WAR is always downloaded from the GitHub release
+# It is required: "${VERSION:?}" in the URL below fails the build if it is not set
+ARG VERSION
 
 # Install unzip
 RUN apt-get update \
-  && apt-get upgrade -y \
-  && apt-get install -y wget unzip \
+  && apt-get install -y unzip \
   && rm -rf /var/lib/apt/lists/*
 
-ARG VERSION="0.20.0"
-ARG WAR_NAME=phoss-directory-publisher-${VERSION}.war
+ADD https://github.com/phax/phoss-directory/releases/download/phoss-directory-parent-pom-${VERSION:?}/phoss-directory-publisher-${VERSION}.war phoss-directory.war
 
-# Download the PD from GitHub releases
-# Unzip the WAR file to /tmp
 # Remove the default "application.properties" file to avoid invalid default configuration
-RUN echo Downloading phoss Directory $VERSION \
-  && wget -nv https://github.com/phax/phoss-directory/releases/download/phoss-directory-parent-pom-${VERSION}/${WAR_NAME} -O ${WAR_NAME} \ 
-  && unzip ${WAR_NAME} -d /tmp \
-  && rm /tmp/WEB-INF/classes/application.properties
+RUN unzip phoss-directory.war -d /phoss-directory \
+  && rm /phoss-directory/WEB-INF/classes/application.properties
 
+# Stage 2
 
 # Use an official Tomcat runtime as a base image
 FROM tomcat:10.1-jre25
+
+ARG VERSION
+LABEL maintainer="Philip Helger <philip@helger.com>"
+LABEL org.opencontainers.image.title="phoss-directory-publisher"
+LABEL org.opencontainers.image.description="Peppol Directory - the publisher web application"
+LABEL org.opencontainers.image.url="https://github.com/phax/phoss-directory"
+LABEL org.opencontainers.image.licenses="Apache-2.0"
+LABEL org.opencontainers.image.version="${VERSION}"
 
 # Block the compromised eMudhra intermediate CA certificates (16 certificates, including the
 # ones cross-signed by Sectigo AAA), see https://github.com/phax/phoss-ap/issues/115
@@ -65,6 +72,13 @@ RUN BLOCKED="$JAVA_HOME/lib/security/blocked.certs" && \
           '4B2460A466F95FD40113BCDCCA2CEB29B3B093921DE45474DA7DF48874C630B1' \
           '84112972B8E59D14560AE7E7119654474AAD119990CF3722BFC1E3B91615E1FD' >> "$BLOCKED"; }
 
+ENV CATALINA_OPTS="$CATALINA_OPTS -Djava.security.egd=file:/dev/urandom"
+
+# MinRAMPercentage - for low memory containers (<250MB)
+# MaxRAMPercentage - for large memory containers (>250MB)
+# See: https://medium.com/pernod-ricard-tech/how-to-control-java-memory-in-tomcat-running-on-docker-cec267f858d4
+ENV CATALINA_OPTS="$CATALINA_OPTS -XX:InitialRAMPercentage=10 -XX:MinRAMPercentage=50 -XX:MaxRAMPercentage=80"
+
 # Disable the HotSpot Base64 intrinsic as mitigation for CVE-2026-114938 ("Java2Shell")
 ENV CATALINA_OPTS="$CATALINA_OPTS -XX:-UseBASE64Intrinsics"
 
@@ -76,5 +90,12 @@ RUN rm -rf $CATALINA_HOME/webapps/manager \
            $CATALINA_HOME/webapps/ROOT \
            $CATALINA_HOME/webapps.dist
 
-COPY --from=build /tmp $CATALINA_HOME/webapps/ROOT
+COPY --from=build /phoss-directory $CATALINA_HOME/webapps/ROOT
+
+# Relative paths of the configuration (e.g. "webapp.datapath") are resolved against this directory
 WORKDIR /home/git
+
+# Report the container as healthy as soon as the web application answers "/ping".
+# The base image contains neither curl nor wget, so the request is made with bash only.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
+  CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /ping HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]

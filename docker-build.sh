@@ -16,7 +16,13 @@
 # limitations under the License.
 #
 
-version=0.20.0
+# Usage: docker-build.sh [version]
+#   version  The released version to build - default: 0.20.0
+if [ $# -gt 1 ]; then
+  echo "Usage: $0 [version]" >&2
+  exit 2
+fi
+version=${1:-0.20.0}
 docker build --build-arg VERSION=$version -t phelger/phoss-directory-publisher:$version -f Dockerfile-from-GitHub-Release .
 docker tag phelger/phoss-directory-publisher:$version phelger/phoss-directory-publisher:latest
 docker push phelger/phoss-directory-publisher:latest

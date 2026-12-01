@@ -75,6 +75,15 @@
   </servlet-mapping>
   
   <servlet>
+    <servlet-name>PingPongServlet</servlet-name>
+    <servlet-class>com.helger.photon.core.servlet.PingPongServlet</servlet-class>
+  </servlet>
+  <servlet-mapping>
+    <servlet-name>PingPongServlet</servlet-name>
+    <url-pattern>/ping/*</url-pattern>
+  </servlet-mapping>
+  
+  <servlet>
     <servlet-name>PublicSearchServlet</servlet-name>
     <servlet-class>com.helger.pd.publisher.servlet.PublicSearchServlet</servlet-class>
   </servlet>

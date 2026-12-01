@@ -135,6 +135,9 @@ The PD Publisher is the publicly accessible web site with listing and search fun
 # News and noteworthy
 
 v0.20.1 - work in progress
+* The `Dockerfile-from-GitHub-Release` has no default version any more - the build argument `VERSION` is required (`docker-build.sh [version]` passes it); the WAR is downloaded with `ADD` instead of `wget`, and only the extracted WAR is copied into the image (previously the whole `/tmp` of the build stage)
+* The Docker image sets `-Djava.security.egd=file:/dev/urandom` and `-XX:InitialRAMPercentage=10 -XX:MinRAMPercentage=50 -XX:MaxRAMPercentage=80`
+* Added the health check `/ping` (answers `pong`) to the publisher; the Docker image uses it for its new `HEALTHCHECK`, and carries the OCI labels (`org.opencontainers.image.*`)
 * **Security: the Docker image disables the HotSpot Base64 intrinsic (`-XX:-UseBASE64Intrinsics`) as mitigation for CVE-2026-114938 ("Java2Shell").**
 * Fixed the nice name display of PINT exact match document types in the UI and in the exports
 * Updated to ph-commons 12.9.0
