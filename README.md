@@ -135,7 +135,7 @@ The PD Publisher is the publicly accessible web site with listing and search fun
 # News and noteworthy
 
 v0.20.1 - work in progress
-* The `Dockerfile-from-GitHub-Release` has no default version any more - the build argument `VERSION` is required (`docker-build.sh [version]` passes it); the WAR is downloaded with `ADD` instead of `wget`, and only the extracted WAR is copied into the image (previously the whole `/tmp` of the build stage)
+* The `Dockerfile-from-GitHub-Release` has no default version any more - the build argument `VERSION` is required (`docker/build-all.sh [version]` passes it); the WAR is downloaded with `ADD` instead of `wget`, and only the extracted WAR is copied into the image (previously the whole `/tmp` of the build stage)
 * The Docker image sets `-Djava.security.egd=file:/dev/urandom` and `-XX:InitialRAMPercentage=10 -XX:MinRAMPercentage=50 -XX:MaxRAMPercentage=80`
 * Added the health check `/ping` (answers `pong`) to the publisher; the Docker image uses it for its new `HEALTHCHECK`, and carries the OCI labels (`org.opencontainers.image.*`)
 * **Security: the Docker image disables the HotSpot Base64 intrinsic (`-XX:-UseBASE64Intrinsics`) as mitigation for CVE-2026-114938 ("Java2Shell").**
@@ -149,6 +149,7 @@ v0.20.1 - work in progress
 * Updated to peppol-shared-ui 0.11.4
 * Added the new secure page "Export participants by owner" that exports the participant IDs of a single owner (certificate subject without serial number) live as XML, JSON or CSV, in the same layout as the export of all participants
 * A generic search for a complete `iso6523-actorid-upis` participant identifier (e.g. `0208:0123456789`) now uses an exact lookup of the participant and of business entities declaring that identifier, instead of an expensive "contains" search over all fields
+* Moved the build script `docker-build.sh` to `docker/build-all.sh`. The image `phelger/phoss-directory-publisher` is now built for linux/amd64 and linux/arm64 and is also pushed with the version tag (previously only `latest` was pushed)
 
 v0.20.0 - 2026-10-22
 * Extracted the client libraries `phoss-directory-client`, `phoss-directory-searchapi` and `phoss-directory-searchclient` into the new repository https://github.com/phax/peppol-directory-client, so that they no longer share the release cycle of the Directory server. They are continued there as v1.0.0, with the new Maven group ID `com.helger.peppol.directory` and renamed to `peppol-directory-client`, `peppol-directory-searchapi` and `peppol-directory-searchclient`. All package and class names are unchanged

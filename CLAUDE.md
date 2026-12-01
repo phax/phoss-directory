@@ -40,7 +40,7 @@ Five Maven modules under the parent POM (`com.helger:phoss-directory-parent-pom`
 
 - **phoss-directory-indexer-conformance** — the engine independent conformance test suite (`AbstractPDIndexConformanceTest`, `AbstractPDStorageManagerConformanceTest`) that every `IPDIndex` implementation must pass. Its test base classes live in `src/main/java`, so they can be reused.
 
-- **phoss-directory-publisher** — WAR web application providing search UI and REST API. Built on **ph-oton** (web framework) with Bootstrap 5. Handles bulk exports (XML/JSON/CSV) streamed to **AWS S3**. Deployed to Tomcat 10.x or Jetty 11.x (Jakarta EE 9 / Servlet 5.0). `/ping` (Photon `PingPongServlet`, answers `pong`) is the health check used by the Docker `HEALTHCHECK` of `Dockerfile-from-GitHub-Release`, which always downloads the WAR of the build argument `VERSION` (required) from the GitHub release.
+- **phoss-directory-publisher** — WAR web application providing search UI and REST API. Built on **ph-oton** (web framework) with Bootstrap 5. Handles bulk exports (XML/JSON/CSV) streamed to **AWS S3**. Deployed to Tomcat 10.x or Jetty 11.x (Jakarta EE 9 / Servlet 5.0). `/ping` (Photon `PingPongServlet`, answers `pong`) is the health check used by the Docker `HEALTHCHECK` of `Dockerfile-from-GitHub-Release`, which always downloads the WAR of the build argument `VERSION` (required) from the GitHub release. Built and pushed with `docker/build-all.sh [version]` (amd64 + arm64, tags `<version>` and `latest`; default is a constant in the script - bump it on release).
 
 The client libraries were part of this repository up to and including v0.19.1 and now live in
 https://github.com/phax/peppol-directory-client as `com.helger.peppol.directory:peppol-directory-client`,
