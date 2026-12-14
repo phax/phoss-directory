@@ -113,8 +113,8 @@
     </dependency>    
 
     <dependency>
-      <groupId>es.moki.ratelimitj</groupId>
-      <artifactId>ratelimitj-inmemory</artifactId>
+      <groupId>com.helger.peppol.ui</groupId>
+      <artifactId>peppol-shared-api</artifactId>
     </dependency>
 
     <dependency>

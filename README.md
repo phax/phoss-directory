@@ -151,6 +151,9 @@ v0.20.1 - work in progress
 * A generic search for a complete `iso6523-actorid-upis` participant identifier (e.g. `0208:0123456789`) now uses an exact lookup of the participant and of business entities declaring that identifier, instead of an expensive "contains" search over all fields
 * Moved the build script `docker-build.sh` to `docker/build-all.sh`. The image `phelger/phoss-directory-publisher` is now built for linux/amd64 and linux/arm64 and is also pushed with the version tag (previously only `latest` was pushed)
 * `CDirectoryVersion` now reads the version via `BuildVersionInfo` from ph-commons 12.9.2
+* Replaced the unmaintained `ratelimitj-inmemory` with the own class `SlidingWindowRateLimiter` from `peppol-shared-api` 0.12.0, which is now a dependency of `phoss-directory-publisher`
+    * The search API rate limit is now checked against a real sliding window of 1 second (previously a 2 second window with twice the requests, so a burst of twice the configured requests per second could pass)
+    * `SearchRateLimit.rateLimiter ()` now returns `IRateLimiter`
 
 v0.20.0 - 2026-10-22
 * Extracted the client libraries `phoss-directory-client`, `phoss-directory-searchapi` and `phoss-directory-searchclient` into the new repository https://github.com/phax/peppol-directory-client, so that they no longer share the release cycle of the Directory server. They are continued there as v1.0.0, with the new Maven group ID `com.helger.peppol.directory` and renamed to `peppol-directory-client`, `peppol-directory-searchapi` and `peppol-directory-searchclient`. All package and class names are unchanged

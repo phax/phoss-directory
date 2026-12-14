@@ -27,7 +27,7 @@
   <artifactId>phoss-directory-parent-pom</artifactId>
   <version>0.20.1-SNAPSHOT</version>
   <packaging>pom</packaging>
-  <name>peppol-directory-parent-pom</name>
+  <name>phoss-directory-parent-pom</name>
   <description>Base POM to build the phoss Directory projects</description>
   <url>https://github.com/phax/phoss-directory</url>
   <inceptionYear>2015</inceptionYear>
@@ -65,8 +65,6 @@
     <!-- All modules of this project only ever run inside the Directory server itself. The client
          libraries that are consumed by third parties live in https://github.com/phax/peppol-directory-client -->
     <java.version>25</java.version>
-    <maven.compiler.source>${java.version}</maven.compiler.source>
-    <maven.compiler.target>${java.version}</maven.compiler.target>
 
     <jaxb-plugin.group>org.jvnet.jaxb</jaxb-plugin.group>
     <jaxb-plugin.artifact>jaxb-maven-plugin</jaxb-plugin.artifact>
@@ -122,7 +120,7 @@
       <dependency>
         <groupId>com.helger.peppol.ui</groupId>
         <artifactId>peppol-shared-ui-bom</artifactId>
-        <version>0.11.4</version>
+        <version>0.12.0</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -158,11 +156,6 @@
         <groupId>jakarta.servlet</groupId>
         <artifactId>jakarta.servlet-api</artifactId>
         <version>${jakarta.servlet-api.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>es.moki.ratelimitj</groupId>
-        <artifactId>ratelimitj-inmemory</artifactId>
-        <version>0.7.0</version>
       </dependency>
 
       <dependency>

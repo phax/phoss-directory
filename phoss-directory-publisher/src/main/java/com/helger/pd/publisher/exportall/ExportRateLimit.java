@@ -22,31 +22,27 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.helger.pd.indexer.settings.PDServerConfiguration;
-
-import es.moki.ratelimitj.core.limiter.request.RequestLimitRule;
-import es.moki.ratelimitj.core.limiter.request.RequestRateLimiter;
-import es.moki.ratelimitj.inmemory.request.InMemorySlidingWindowRequestRateLimiter;
+import com.helger.peppol.api.ratelimit.IRateLimiter;
+import com.helger.peppol.api.ratelimit.SlidingWindowRateLimiter;
 
 public final class ExportRateLimit
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (ExportRateLimit.class);
   public static final ExportRateLimit INSTANCE = new ExportRateLimit ();
 
-  private final RequestRateLimiter m_aRateLimiter;
-  private final RequestRateLimiter m_aHeadRateLimiter;
+  private final IRateLimiter m_aRateLimiter;
+  private final IRateLimiter m_aHeadRateLimiter;
 
   private ExportRateLimit ()
   {
     final long nRequestsPerDay = PDServerConfiguration.getExportMaxRequestsPerDay ();
-    m_aRateLimiter = new InMemorySlidingWindowRequestRateLimiter (RequestLimitRule.of (Duration.ofHours (24),
-                                                                                       nRequestsPerDay));
+    m_aRateLimiter = new SlidingWindowRateLimiter (Duration.ofHours (24), nRequestsPerDay);
     LOGGER.info ("Installed export rate limiter: max " + nRequestsPerDay + " requests per IP per file per 24 hours");
 
     // Metadata (HEAD) requests transfer no content and mint no signed URL, so they get a far more
     // generous budget.
     final long nHeadRequestsPerDay = PDServerConfiguration.getExportMaxHeadRequestsPerDay ();
-    m_aHeadRateLimiter = new InMemorySlidingWindowRequestRateLimiter (RequestLimitRule.of (Duration.ofHours (24),
-                                                                                           nHeadRequestsPerDay));
+    m_aHeadRateLimiter = new SlidingWindowRateLimiter (Duration.ofHours (24), nHeadRequestsPerDay);
     LOGGER.info ("Installed export metadata rate limiter: max " +
                  nHeadRequestsPerDay +
                  " HEAD requests per IP per file per 24 hours");
@@ -54,7 +50,7 @@ public final class ExportRateLimit
 
   public boolean isOverLimit (final String sKey)
   {
-    return m_aRateLimiter.overLimitWhenIncremented (sKey);
+    return m_aRateLimiter.isOverLimitWhenIncremented (sKey);
   }
 
   /**
@@ -65,6 +61,6 @@ public final class ExportRateLimit
    */
   public boolean isOverHeadLimit (final String sKey)
   {
-    return m_aHeadRateLimiter.overLimitWhenIncremented (sKey);
+    return m_aHeadRateLimiter.isOverLimitWhenIncremented (sKey);
   }
 }

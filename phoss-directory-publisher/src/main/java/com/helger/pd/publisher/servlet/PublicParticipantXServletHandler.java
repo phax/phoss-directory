@@ -56,7 +56,7 @@ public final class PublicParticipantXServletHandler implements IXServletSimpleHa
     if (SearchRateLimit.INSTANCE.rateLimiter () != null)
     {
       final String sRateLimitKey = "ip:" + aRequestScope.getRemoteAddr ();
-      final boolean bOverLimit = SearchRateLimit.INSTANCE.rateLimiter ().overLimitWhenIncremented (sRateLimitKey);
+      final boolean bOverLimit = SearchRateLimit.INSTANCE.rateLimiter ().isOverLimitWhenIncremented (sRateLimitKey);
       if (bOverLimit)
       {
         // Too Many Requests
