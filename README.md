@@ -60,8 +60,8 @@ The documentation of the PD Client - especially the `pdclient.*` configuration p
 # PD Indexer
 
 The PD Indexer is a REST component that is responsible for taking indexing requests from SMPs and processes them in a queue 
-(Peppol SMP client certificate required). 
-Only the Peppol participant identifiers are taken and the PD Indexer is responsible for querying the respective SMP data directly. 
+(Peppol SMP client certificate required).
+Only the Peppol participant identifiers are taken and the PD Indexer is responsible for querying the respective SMP data directly.
 Therefore the respective SMP must have the appropriate `Extension` element of the service group filled with the business 
   information metadata as required by PD.
 Please see the [PD specification](https://docs.peppol.eu/edelivery/directory/PEPPOL-EDN-Directory-1.1.1-2020-10-15.pdf) 
@@ -135,28 +135,30 @@ The PD Publisher is the publicly accessible web site with listing and search fun
 # News and noteworthy
 
 v0.20.1 - work in progress
+* Requires at least ph-commons 12.9.2
 * The `Dockerfile-from-GitHub-Release` has no default version any more - the build argument `VERSION` is required (`docker/build-all.sh [version]` passes it); the WAR is downloaded with `ADD` instead of `wget`, and only the extracted WAR is copied into the image (previously the whole `/tmp` of the build stage)
 * The Docker image sets `-Djava.security.egd=file:/dev/urandom` and `-XX:InitialRAMPercentage=10 -XX:MinRAMPercentage=50 -XX:MaxRAMPercentage=80`
 * Added the health check `/ping` (answers `pong`) to the publisher; the Docker image uses it for its new `HEALTHCHECK`, and carries the OCI labels (`org.opencontainers.image.*`)
 * **Security: the Docker image disables the HotSpot Base64 intrinsic (`-XX:-UseBASE64Intrinsics`) as mitigation for CVE-2026-114938 ("Java2Shell").**
 * Fixed the nice name display of PINT exact match document types in the UI and in the exports
-* Requires at least ph-commons 12.9.2
+* Added the new secure page "Export participants by owner" that exports the participant IDs of a single owner (certificate subject without serial number) live as XML, JSON or CSV, in the same layout as the export of all participants
+* A generic search for a complete `iso6523-actorid-upis` participant identifier (e.g. `0208:0123456789`) now uses an exact lookup of the participant and of business entities declaring that identifier, instead of an expensive "contains" search over all fields
+* Moved the build script `docker-build.sh` to `docker/build-all.sh`.
+  The image `phelger/phoss-directory-publisher` is now built for linux/amd64 and linux/arm64 and is also pushed with the version tag (previously only `latest` was pushed)
+* `CDirectoryVersion` now reads the version via `BuildVersionInfo` from ph-commons 12.9.2
+* Replaced the unmaintained `ratelimitj-inmemory` with the own class `SlidingWindowRateLimiter` from `peppol-shared-api` 0.12.0, which is now a dependency of `phoss-directory-publisher`
+    * The search API rate limit is now checked against a real sliding window of 1 second (previously a 2 second window with twice the requests, so a burst of twice the configured requests per second could pass)
+    * `SearchRateLimit.rateLimiter ()` now returns `IRateLimiter`
 * Updated to ph-web 11.5.2
 * Updated to ph-oton 10.9.0
 * Updated to ph-oton-bootstrap5 1.0.4
 * Updated to peppol-commons 13.3.0
     * The SMP service group requests of the indexer no longer wait for an unlimited time if the SMP sends an HTTP `Retry-After` response header - a requested waiting time above 30 seconds now means no retry
-* Updated to peppol-shared-ui 0.11.4
-* Added the new secure page "Export participants by owner" that exports the participant IDs of a single owner (certificate subject without serial number) live as XML, JSON or CSV, in the same layout as the export of all participants
-* A generic search for a complete `iso6523-actorid-upis` participant identifier (e.g. `0208:0123456789`) now uses an exact lookup of the participant and of business entities declaring that identifier, instead of an expensive "contains" search over all fields
-* Moved the build script `docker-build.sh` to `docker/build-all.sh`. The image `phelger/phoss-directory-publisher` is now built for linux/amd64 and linux/arm64 and is also pushed with the version tag (previously only `latest` was pushed)
-* `CDirectoryVersion` now reads the version via `BuildVersionInfo` from ph-commons 12.9.2
-* Replaced the unmaintained `ratelimitj-inmemory` with the own class `SlidingWindowRateLimiter` from `peppol-shared-api` 0.12.0, which is now a dependency of `phoss-directory-publisher`
-    * The search API rate limit is now checked against a real sliding window of 1 second (previously a 2 second window with twice the requests, so a burst of twice the configured requests per second could pass)
-    * `SearchRateLimit.rateLimiter ()` now returns `IRateLimiter`
+* Updated to peppol-shared-ui 0.12.0
 
 v0.20.0 - 2026-10-22
-* Extracted the client libraries `phoss-directory-client`, `phoss-directory-searchapi` and `phoss-directory-searchclient` into the new repository https://github.com/phax/peppol-directory-client, so that they no longer share the release cycle of the Directory server. They are continued there as v1.0.0, with the new Maven group ID `com.helger.peppol.directory` and renamed to `peppol-directory-client`, `peppol-directory-searchapi` and `peppol-directory-searchclient`. All package and class names are unchanged
+* Extracted the client libraries `phoss-directory-client`, `phoss-directory-searchapi` and `phoss-directory-searchclient` into the new repository https://github.com/phax/peppol-directory-client, so that they no longer share the release cycle of the Directory server. They are continued there as v1.0.0, with the new Maven group ID `com.helger.peppol.directory` and renamed to `peppol-directory-client`, `peppol-directory-searchapi` and `peppol-directory-searchclient`.
+  All package and class names are unchanged
     * SMP servers that import `com.helger:phoss-directory-parent-pom` as a BOM to resolve the version of `phoss-directory-client` need to import `com.helger.peppol.directory:peppol-directory-client-parent-pom` instead
     * This repository now only contains the modules that run inside the Directory server itself, so all of them are compiled for Java 25 and the POM property `java.version.server` was removed
 * Updated the predefined document types to include Peppol eDEC Code Lists v9.7
@@ -170,22 +172,28 @@ v0.20.0 - 2026-10-22
 
 v0.19.1 - 2026-09-28
 * Updated top ph-schedlue to 6.2.1 to improve scheduled Job resilience
-* Added the new submodule `phoss-directory-searchclient`, that provides a Java client for the Directory search REST API. It targets a different audience than `phoss-directory-client` - arbitrary applications that want to query the Directory, instead of SMP servers that push indexing requests - so it is a separate artifact without the SMP client certificate configuration
-    * New class `PDSearchClient` performs the HTTP GET on `search/1.0/xml` of a configurable Directory host. It needs no client certificate, because the search API is publicly readable
-    * New class `PDSearchQuery` collects the query terms per search field plus the paging parameters and builds the URL query string. It also parses the "query-terms" attribute of a result list back into a query
+* Added the new submodule `phoss-directory-searchclient`, that provides a Java client for the Directory search REST API.
+  It targets a different audience than `phoss-directory-client` - arbitrary applications that want to query the Directory, instead of SMP servers that push indexing requests - so it is a separate artifact without the SMP client certificate configuration
+    * New class `PDSearchClient` performs the HTTP GET on `search/1.0/xml` of a configurable Directory host.
+      It needs no client certificate, because the search API is publicly readable
+    * New class `PDSearchQuery` collects the query terms per search field plus the paging parameters and builds the URL query string.
+      It also parses the "query-terms" attribute of a result list back into a query
     * New class `PDSearchResponseHandler` unmarshals a response into a `ResultListType`, validated against the shipped XML Schema
     * New class `PDSearchRateLimitException` is thrown on HTTP 429 and carries the "Retry-After" value of the server, so that a caller can back off
     * New class `EPDSearchAPIField` in `phoss-directory-searchapi` contains the query parameter names of the search REST API
     * `CPDSearchAPI` contains the new constants `PATH_SEARCH_10`, `OUTPUT_FORMAT_XML`, `OUTPUT_FORMAT_JSON`, `QUERY_PARAM_RESULT_PAGE_INDEX`, `QUERY_PARAM_RESULT_PAGE_COUNT`, `QUERY_PARAM_BEAUTIFY`, `DEFAULT_RESULT_PAGE_INDEX`, `DEFAULT_RESULT_PAGE_COUNT` and `MAX_RESULTS`
-* Fixed that an `Error` while re-indexing silently dropped all the work items that were not processed yet. `PDIndexerManager.reIndexParticipantDataSynchronously ()` takes all the due items off the re-index list before handling them, but caught a `RuntimeException` per item only - so on an `Error` the remaining items were neither in the re-index list nor in the dead list any more, while they were still counted as "in progress", which blocks the affected participants from ever being indexed again
+* Fixed that an `Error` while re-indexing silently dropped all the work items that were not processed yet.
+  `PDIndexerManager.reIndexParticipantDataSynchronously ()` takes all the due items off the re-index list before handling them, but caught a `RuntimeException` per item only - so on an `Error` the remaining items were neither in the re-index list nor in the dead list any more, while they were still counted as "in progress", which blocks the affected participants from ever being indexed again
     * `PDIndexerManager.reIndexParticipantDataSynchronously ()`, `PDIndexerManager.expireOldEntries ()`, `PDIndexerManager._reAddToReIndexListAfterError (...)` and `PDIndexExecutor.executeWorkItem (...)` now catch `Throwable` instead of `RuntimeException` respectively `Exception`
 
 v0.19.0 - 2026-09-24
 * Updated to peppol-commons 13.0.0
-* The "Re-index all entries now" action of the "Re-Index List" and the "Dead Index List" page now runs as a long running job in the background, instead of in the HTTP thread. Such a list may contain tens of thousands of entries, and queueing them one by one scans the re-index and the dead list for every single entry
+* The "Re-index all entries now" action of the "Re-Index List" and the "Dead Index List" page now runs as a long running job in the background, instead of in the HTTP thread.
+  Such a list may contain tens of thousands of entries, and queueing them one by one scans the re-index and the dead list for every single entry
     * The entries are grouped by their work item type and are queued with `PDIndexerManager.queueWorkItems (...)` - one bulk operation per type - so that the re-index and the dead list are cleaned up in a single pass instead of once per entry
     * The outcome is shown on the "Long running jobs" page, exactly like the one of the participant import and the participant deletion
-    * Only a single such job runs at a time per list, guarded by `PDReIndexAllJob.LOCK_REINDEX_LIST` and `PDReIndexAllJob.LOCK_DEAD_LIST`. While a job is running, the respective page shows a hint
+    * Only a single such job runs at a time per list, guarded by `PDReIndexAllJob.LOCK_REINDEX_LIST` and `PDReIndexAllJob.LOCK_DEAD_LIST`.
+      While a job is running, the respective page shows a hint
     * New class `PDReIndexAllJob`
 * The common lifecycle of the long running jobs of the publisher - run in a Web Scope, write an audit item for the job start and the job end and release the lock of the triggering page - was moved from `AbstractPDParticipantFileJob` into the new base class `AbstractPDLongRunningJob`, so that jobs that don't work on an uploaded file can use it as well
     * The constants `MAX_RESULT_DETAILS`, `AUDIT_PHASE_START` and `AUDIT_PHASE_END` as well as the methods `getAuditAction (...)`, `appendDetails (...)` and `getMaxResultDetails ()` moved from `AbstractPDParticipantFileJob` to `AbstractPDLongRunningJob`
@@ -193,25 +201,38 @@ v0.19.0 - 2026-09-24
     * The new methods `getAuditArgs ()` and `getAuditStartArgs ()` provide the job specific arguments of the audit items, and the new method `onJobFinished ()` is the hook for the job specific cleanup - it is used to delete the uploaded file
 
 v0.18.2 - 2026-09-09
-* The country selector of the search page offers all countries known to the Java runtime, sorted alphabetically by their display name, instead of only the countries of the country specific Peppol participant identifier schemes. The country that is searched for is the country of a Business Card and is therefore not limited to those schemes
+* The country selector of the search page offers all countries known to the Java runtime, sorted alphabetically by their display name, instead of only the countries of the country specific Peppol participant identifier schemes.
+  The country that is searched for is the country of a Business Card and is therefore not limited to those schemes
     * The class `HCPeppolCountrySelect` was renamed to `HCCountrySelect` and its method `getAllPeppolCountries ()` to `getAllCountries ()`
-    * The list is based on `Locale.getISOCountries ()`. The country cache of ph-commons is not used, because it is filled from the available locales and therefore also contains the UN M.49 region codes like `419` (Latin America) that are no countries
-* The `GET` requests of the `/export` APIs are answered with HTTP 406 (Not Acceptable) if the client does not accept the GZIP content encoding. The export files are huge, so they are only handed out to clients that can take them compressed
-    * A request is rejected if its `Accept-Encoding` header is present and does not accept GZIP - like `identity`, `br`, `deflate`, `gzip;q=0`, `*;q=0` or an empty value. `gzip`, `x-gzip` and `*` with a quality above 0 are accepted
-    * A request without an `Accept-Encoding` header states no preference at all, so according to RFC 9110 section 12.5.3 the choice of the content coding is up to the server. Such a request is therefore served and not rejected
+    * The list is based on `Locale.getISOCountries ()`.
+      The country cache of ph-commons is not used, because it is filled from the available locales and therefore also contains the UN M.49 region codes like `419` (Latin America) that are no countries
+* The `GET` requests of the `/export` APIs are answered with HTTP 406 (Not Acceptable) if the client does not accept the GZIP content encoding.
+  The export files are huge, so they are only handed out to clients that can take them compressed
+    * A request is rejected if its `Accept-Encoding` header is present and does not accept GZIP - like `identity`, `br`, `deflate`, `gzip;q=0`, `*;q=0` or an empty value.
+      `gzip`, `x-gzip` and `*` with a quality above 0 are accepted
+    * A request without an `Accept-Encoding` header states no preference at all, so according to RFC 9110 section 12.5.3 the choice of the content coding is up to the server.
+      Such a request is therefore served and not rejected
     * The check happens before the rate limit is consumed, so a rejected request does not use up one of the few daily download slots
     * The `HEAD` requests, that only deliver the export metadata, are not affected, because their responses carry no content anyway
 * The public documentation pages of the publisher now describe multilingual Business Entity names
-    * The JSON example of the "REST API documentation" page uses the real structure of the `name` field of a Business Entity - an array of objects with the mandatory field `name` and the optional field `language` - instead of the plain string that was shown before. One Business Entity of the example carries its name in two languages, the other ones show the far more common case of a single name without a language
+    * The JSON example of the "REST API documentation" page uses the real structure of the `name` field of a Business Entity - an array of objects with the mandatory field `name` and the optional field `language` - instead of the plain string that was shown before.
+      One Business Entity of the example carries its name in two languages, the other ones show the far more common case of a single name without a language
     * The XML example of the same page shows the optional `language` attribute of the `name` element as well
     * The "Export data" page now contains an example of the Business Card JSON export, that includes a Business Entity with a multilingual name, and it documents the fields of the top-level object of that export
 
 v0.18.1 - 2026-09-08
 * Fixed several paths that prevented entries of the re-index list from ever being retried
-    * The retry period of a re-index work item is now anchored on the moment the item enters the re-index list, instead of on the creation date time of the underlying indexer work item. The time an item spent in the indexer work queue - which for a bulk indexing or across a server downtime may exceed `reindex.maxretryhours` - was previously deducted from the retry period, so that such items were moved to the dead list before their first retry was even due
-    * `PDIndexerManager.reIndexParticipantDataSynchronously ()` takes all due items off the re-index list before it handles them one by one. An unexpected error in a single item aborted the loop, so that all the remaining items of that run were silently lost - neither in the re-index list nor in the dead list, but still in the internal "unique items" list, which blocked the affected participants from ever being indexed again. Each item is now handled separately and is put back into the re-index list if it could not be handled. The same applies to `PDIndexerManager.expireOldEntries ()` and the dead list
-    * `ReIndexWorkItemList.getAndRemoveAllEntries (...)` and `ReIndexWorkItemList.getAndRemoveEntry (...)` searched the items outside of the write lock that removed them. A concurrent removal - e.g. from a newly queued work item or from deleting participants - therefore led to an item being handed out to two callers at once. The search and the removal now happen within a single write lock, and only items that were really removed are returned
-    * The work items of the re-index list are restored as "in progress" upon startup. The respective list is in memory only, so a re-index entry did not prevent a new work item for the same participant from being queued in parallel after a restart, and the re-index list could end up with several entries for the same participant
+    * The retry period of a re-index work item is now anchored on the moment the item enters the re-index list, instead of on the creation date time of the underlying indexer work item.
+      The time an item spent in the indexer work queue - which for a bulk indexing or across a server downtime may exceed `reindex.maxretryhours` - was previously deducted from the retry period, so that such items were moved to the dead list before their first retry was even due
+    * `PDIndexerManager.reIndexParticipantDataSynchronously ()` takes all due items off the re-index list before it handles them one by one.
+      An unexpected error in a single item aborted the loop, so that all the remaining items of that run were silently lost - neither in the re-index list nor in the dead list, but still in the internal "unique items" list, which blocked the affected participants from ever being indexed again.
+      Each item is now handled separately and is put back into the re-index list if it could not be handled.
+      The same applies to `PDIndexerManager.expireOldEntries ()` and the dead list
+    * `ReIndexWorkItemList.getAndRemoveAllEntries (...)` and `ReIndexWorkItemList.getAndRemoveEntry (...)` searched the items outside of the write lock that removed them.
+      A concurrent removal - e.g. from a newly queued work item or from deleting participants - therefore led to an item being handed out to two callers at once.
+      The search and the removal now happen within a single write lock, and only items that were really removed are returned
+    * The work items of the re-index list are restored as "in progress" upon startup.
+      The respective list is in memory only, so a re-index entry did not prevent a new work item for the same participant from being queued in parallel after a restart, and the re-index list could end up with several entries for the same participant
 * The re-index job is scheduled as the last action of `PDIndexerManager.startIndexing ()`, so that it cannot start working on a partially restored state
 
 v0.18.0 - 2026-09-07
@@ -220,56 +241,81 @@ v0.18.0 - 2026-09-07
     * The "How to use it" page no longer declares the REST API and the data download as "work in progress"
     * The "REST API documentation" page describes that an invalid or too short search term is ignored instead of leading to an HTTP status code 400, that every request parameter may occur more than once, and uses current Peppol document type identifiers in all examples
 * The "export all" job now really starts at 02:00 a.m. UTC, as it is documented, instead of at 02:00 a.m. in the time zone of the server
-* A search no longer queries the search index twice. `IPDIndex.searchAll (...)` returns the total number of matching documents, that every search engine determines as a side effect of the search itself, instead of `void`. The separate `getCount (...)` call that the search UI and the REST search API used to fill in the total result count is therefore gone
+* A search no longer queries the search index twice.
+  `IPDIndex.searchAll (...)` returns the total number of matching documents, that every search engine determines as a side effect of the search itself, instead of `void`.
+  The separate `getCount (...)` call that the search UI and the REST search API used to fill in the total result count is therefore gone
     * `PDStorageManager.searchAll (...)` and `PDStorageManager.searchAllDocuments (...)` return the total hit count as well
-    * The new method `PDStorageManager.search (...)` returns the new record `PDSearchResult`, that contains the matching business entities as well as the total hit count. `PDStorageManager.getAllDocuments (...)` is unchanged and is now a shortcut for it
+    * The new method `PDStorageManager.search (...)` returns the new record `PDSearchResult`, that contains the matching business entities as well as the total hit count.
+      `PDStorageManager.getAllDocuments (...)` is unchanged and is now a shortcut for it
     * Because both numbers now originate from the same query, the displayed total result count can no longer belong to a different state of the index than the returned entries
-    * **Incompatible change**: implementations of `IPDIndex` must change the return type of `searchAll (...)`. Callers that are not interested in the total hit count can ignore the return value and don't need to be changed
+    * **Incompatible change**: implementations of `IPDIndex` must change the return type of `searchAll (...)`.
+      Callers that are not interested in the total hit count can ignore the return value and don't need to be changed
 * The OpenSearch implementation enables the exact total hit count tracking for searches with a maximum result count, because OpenSearch only counts up to `index.max_result_window` (10.000 by default) hits otherwise
 * The export endpoints answer `HTTP HEAD` requests with the metadata of the currently published export file, so that a consumer can find out whether a new export exists, without spending one of its few daily download slots
-    * The response uses HTTP status code 200 and contains the `ETag` and the `Last-Modified` of the stored file, its size in the new header `X-Export-Content-Length` and its content type in the new header `X-Export-Content-Type`. It deliberately does not issue the redirect that `GET` issues, because a signed redirect would be equally usable for a download and would therefore create an unmetered download path
+    * The response uses HTTP status code 200 and contains the `ETag` and the `Last-Modified` of the stored file, its size in the new header `X-Export-Content-Length` and its content type in the new header `X-Export-Content-Type`.
+      It deliberately does not issue the redirect that `GET` issues, because a signed redirect would be equally usable for a download and would therefore create an unmetered download path
     * See the new class `ExportMetadataHttpHandler` that replaces the default `HEAD` handler of `ExportServlet`
     * Because a `HEAD` request transfers no content, it has its own, far more generous rate limit per IP and per file, that is configurable via the new property `export.limit.headrequestsperday` (default 100) - see the new method `ExportRateLimit.isOverHeadLimit (...)`
     * The metadata read from S3 is cached in memory for the duration of the new property `export.metadata.cache` (default 5 minutes, duration grammar), so that only the first `HEAD` request per file and interval causes an S3 round trip - see the new method `S3Helper.headS3Object (...)`
-* The `Cache-Control` header of the export redirects is `no-store` instead of `max-age=86400`, if the signing of the export URLs is enabled. The redirect then carries a short lived signature, so caching it would hand out a URL that is rejected as soon as the signature expired
+* The `Cache-Control` header of the export redirects is `no-store` instead of `max-age=86400`, if the signing of the export URLs is enabled.
+  The redirect then carries a short lived signature, so caching it would hand out a URL that is rejected as soon as the signature expired
 * The "Export data" documentation page describes the `HEAD` requests, and that the redirect itself must not be cached and must not be reused, whereas the downloaded data may still be cached for up to 24 hours
 * A search for a country code now also finds the entries that use a synonymous country code, because a Business Card may use a country code that differs from the ISO 3166-1 alpha-2 code of the respective code list.
   See [issue #15](https://github.com/phax/phoss-directory/issues/15) - thx @clancger
-    * "GB" and "UK" are treated as synonyms of each other, as are "GR" and "EL" (the EU VAT prefix of Greece). Searching for any of them returns the entries of all the codes of the group
-    * `PDQueryManager.getCountryCodeQuery (...)` therefore creates a query that matches any of the synonymous country codes, instead of a single exact match. It is unchanged for every country code that has no synonyms
+    * "GB" and "UK" are treated as synonyms of each other, as are "GR" and "EL" (the EU VAT prefix of Greece).
+      Searching for any of them returns the entries of all the codes of the group
+    * `PDQueryManager.getCountryCodeQuery (...)` therefore creates a query that matches any of the synonymous country codes, instead of a single exact match.
+      It is unchanged for every country code that has no synonyms
     * This applies to the REST API search parameter `country` as well as to the country selector of the search page
 * The background image of the public search page is a JPEG instead of a PNG - `imgs/peppol/peppol.jpg` (66 KB) replaces `imgs/peppol/peppol.png` (941 KB), reducing the largest asset of the search page by 93%
-    * The image is a photo, for which the PNG format is inappropriate. It is stored as a progressive JPEG without metadata, so a browser can already display it while it is still being transferred
-    * The dimensions are unchanged (2180x520 pixels), so the image stays sharp on high resolution displays. The CSS class `big-query-image` fills the Bootstrap container, that is at most 1320 pixels wide, using `background-size: cover`
+    * The image is a photo, for which the PNG format is inappropriate.
+      It is stored as a progressive JPEG without metadata, so a browser can already display it while it is still being transferred
+    * The dimensions are unchanged (2180x520 pixels), so the image stays sharp on high resolution displays.
+      The CSS class `big-query-image` fills the Bootstrap container, that is at most 1320 pixels wide, using `background-size: cover`
 
 v0.17.3 - 2026-09-05
-* The interval after which the shadow event list is written to disk in total is configurable via the new property `indexer.shadowing.checkpoint`. It defaults to 5 minutes and uses the duration grammar (e.g. `30s`, `5m`, `1h 30m`), so `PDServerConfiguration.getIndexerShadowingCheckpointDuration ()` returns a `Duration`
-    * Previously each checkpoint rewrote the complete file every 10 seconds, which is heavily disproportionate to the amount of data that actually changed if the queue is large. The write-ahead log keeps the events durable in between
-* The interval of the shadow event dispatcher uses the duration grammar as well and is therefore configured via the new property `indexer.shadowing.interval` (e.g. `1m`) instead of `indexer.shadowing.interval.seconds`. The new method `PDServerConfiguration.getIndexerShadowingIntervalDuration ()` returns a `Duration` and replaces `getIndexerShadowingIntervalSeconds ()`
-    * The deprecated property `indexer.shadowing.interval.seconds` is still evaluated, if the new one is not present, and logs a warning once. It will be removed in a future version
+* The interval after which the shadow event list is written to disk in total is configurable via the new property `indexer.shadowing.checkpoint`.
+  It defaults to 5 minutes and uses the duration grammar (e.g. `30s`, `5m`, `1h 30m`), so `PDServerConfiguration.getIndexerShadowingCheckpointDuration ()` returns a `Duration`
+    * Previously each checkpoint rewrote the complete file every 10 seconds, which is heavily disproportionate to the amount of data that actually changed if the queue is large.
+      The write-ahead log keeps the events durable in between
+* The interval of the shadow event dispatcher uses the duration grammar as well and is therefore configured via the new property `indexer.shadowing.interval` (e.g. `1m`) instead of `indexer.shadowing.interval.seconds`.
+  The new method `PDServerConfiguration.getIndexerShadowingIntervalDuration ()` returns a `Duration` and replaces `getIndexerShadowingIntervalSeconds ()`
+    * The deprecated property `indexer.shadowing.interval.seconds` is still evaluated, if the new one is not present, and logs a warning once.
+      It will be removed in a future version
 * The search results of the name search and of the generic search are now ordered by relevance (see [issue #49](https://github.com/phax/phoss-directory/issues/49))
     * An entry in which a word is exactly the search term is ranked highest, followed by the entries in which a word starts with the search term, followed by the entries that merely contain the search term inside a word
     * `PDQueryManager.getNameQuery (...)` therefore uses the previous "contains" query as a mandatory clause that does not contribute to the score, and adds a term query and a prefix query per search term as optional clauses that only influence the ordering
-    * The new method `PDQueryManager.getGenericQuery (...)` does the same for the generic search field `q`. Additionally a match in the name of a business entity is ranked higher than a match in any other field
-    * The search fields that perform an exact match (participant ID, country, identifier scheme, identifier value, registration date and document type ID) are combined as filters, so that they only limit the result set but no longer influence the ordering. See the new method `EPDSearchField.getCombinationOccurrence ()`. If a query consists of such search fields only, all clauses are combined as before, so that the ordering of these queries is unchanged
-    * The set of matching entries is not affected by any of these changes - a mandatory clause selects the same documents no matter if it contributes to the score, and the added optional clauses can never add or remove a match. Both properties are asserted by the conformance test suite
-    * `IPDIndex.searchAll (...)` must now return the documents ordered by descending relevance, if a positive maximum result count is provided. Both the Apache Lucene and the AWS OpenSearch implementation already did that
+    * The new method `PDQueryManager.getGenericQuery (...)` does the same for the generic search field `q`.
+      Additionally a match in the name of a business entity is ranked higher than a match in any other field
+    * The search fields that perform an exact match (participant ID, country, identifier scheme, identifier value, registration date and document type ID) are combined as filters, so that they only limit the result set but no longer influence the ordering.
+      See the new method `EPDSearchField.getCombinationOccurrence ()`.
+      If a query consists of such search fields only, all clauses are combined as before, so that the ordering of these queries is unchanged
+    * The set of matching entries is not affected by any of these changes - a mandatory clause selects the same documents no matter if it contributes to the score, and the added optional clauses can never add or remove a match.
+      Both properties are asserted by the conformance test suite
+    * `IPDIndex.searchAll (...)` must now return the documents ordered by descending relevance, if a positive maximum result count is provided. 
+      Both the Apache Lucene and the AWS OpenSearch implementation already did that
 * The DataTables of the pages "Index Queue", "Re-Index List" and "Dead Index List" use server side pagination, so that only the rows of the currently displayed page are rendered
     * Previously every one of these tables was rendered as a whole and the result was kept in the session, which means the memory consumption was proportional to the number of entries times the number of logged in users
-    * Paging, sorting and searching are performed on the work items themselves. The new enums `EIndexerWorkItemColumn` and `EReIndexWorkItemColumn` tie each shown column to the respective comparator and to the value the global search is performed on
+    * Paging, sorting and searching are performed on the work items themselves.
+      The new enums `EIndexerWorkItemColumn` and `EReIndexWorkItemColumn` tie each shown column to the respective comparator and to the value the global search is performed on
     * The date and the number columns are sortable but no longer searchable, because the global search would have to match the localized text shown in the respective cell
-* The search page offers a country selector next to the query field, that limits the results to a single country. The default selection is "All countries", meaning that no country filter is applied at all
+* The search page offers a country selector next to the query field, that limits the results to a single country.
+  The default selection is "All countries", meaning that no country filter is applied at all
     * The selectable countries are the countries of all the country specific Peppol participant identifier schemes - see the new class `HCPeppolCountrySelect` that is based on `PeppolParticipantCountryHelper.getAllSchemeCountryCodes ()`
-    * The selected country is passed in the request parameter `country` - the same name the REST API search uses - and is applied on the country code of the business entity. Being an exact match, it is combined as a filter and therefore does not influence the relevance ordering of the results
+    * The selected country is passed in the request parameter `country` - the same name the REST API search uses - and is applied on the country code of the business entity.
+      Being an exact match, it is combined as a filter and therefore does not influence the relevance ordering of the results
 * The job that exports all data creates audit items for its start, for both of its intermediate steps and for its end - the audit actions are `export-all-start`, `export-all-participant-ids`, `export-all-formats` and `export-all-end` (see the constants in `ExportAllDataJob`)
-    * Every one of these audit items carries the overall duration of the job up to that point, so that the audit trail alone shows how long the export took. The two intermediate items carry the duration of their respective step as well
+    * Every one of these audit items carries the overall duration of the job up to that point, so that the audit trail alone shows how long the export took.
+      The two intermediate items carry the duration of their respective step as well
     * A step that failed is audited as a failure, including the names of the export formats that could not be created or uploaded
 * The bulk import and the bulk delete of participants create an audit item when they start and when they end - `index-import-start`/`index-import-end` and `index-delete-start`/`index-delete-end`, built from the job type via the new method `AbstractPDParticipantFileJob.getAuditAction (...)`
     * Both items carry the ID of the user that triggered the job - the job runs in a worker thread, so the audit item itself is not bound to that user - plus the name of the uploaded file and the overall duration
-    * The "end" item is audited as a failure if the job failed. If the job could not even be started, the "start" item is audited as a failure by the upload page
+    * The "end" item is audited as a failure if the job failed.
+      If the job could not even be started, the "start" item is audited as a failure by the upload page
     * `AbstractPDParticipantFileJob.createLongRunningJobResult ()` is final now and merely wraps the new abstract method `createParticipantJobResult ()`, so that the outcome of the job is known when the "end" audit item is created
 * The DataTables of the page "Participant list" uses server side pagination as well - exactly like the pages "Index Queue", "Re-Index List" and "Dead Index List" do
-    * The new class `ContainedParticipant` is the row type, and the new enum `EContainedParticipantColumn` ties each shown column to the respective comparator and to the value the global search is performed on. The participant ID is sortable and searchable, the entity count is sortable only
+    * The new class `ContainedParticipant` is the row type, and the new enum `EContainedParticipantColumn` ties each shown column to the respective comparator and to the value the global search is performed on.
+      The participant ID is sortable and searchable, the entity count is sortable only
     * The parameters `showall` and `maxentries` as well as the limit of 500 rendered participants were removed - every participant is reachable via paging now
     * The heading with the number of participants was removed, because the DataTables shows the total number of entries anyway, and determining it needs a full query of the search index
     * Note that every paging, sorting and searching operation queries all participants from the search index anew - the same query the previous rendering of the whole page performed once
@@ -279,27 +325,37 @@ v0.17.2 - 2026-09-04
     * The entries are deleted without verifying the owner, exactly like on the "Manually delete participant" page, so that entries owned by an SMP can be removed as well
     * All pending indexer work items of the deleted participants are withdrawn as well, because an already queued create/update work item would otherwise put the participant right back into the index
     * Added `PDIndexerManager.removeWorkItems (...)` that removes all work items of a set of participants from the work queue, the re-index list and the dead list
-* Renamed the page "Import participants" to "Bulk import participants". Its menu item ID is unchanged, so existing bookmarks keep working
+* Renamed the page "Import participants" to "Bulk import participants".
+  Its menu item ID is unchanged, so existing bookmarks keep working
 * Both bulk pages show a toolbar that links to the "Long running jobs" page, if that page is visible to the logged in user
 * The "Bulk import participants" page no longer performs the import in the HTTP thread, so that importing tens of thousands of participants does not block the browser anymore
-    * The uploaded file is stored below the data path and the new long running job `PDIndexImportJob` reads it and queues the participants in the background. The outcome is shown on the "Long running jobs" page
+    * The uploaded file is stored below the data path and the new long running job `PDIndexImportJob` reads it and queues the participants in the background.
+      The outcome is shown on the "Long running jobs" page
     * Only a single import may run at a time, and the page indicates whether one is currently running
     * The result no longer lists every single participant, but the number of queued, duplicate, already queued and syntactically invalid participant IDs, plus the first 100 entries of the problematic ones
     * Duplicate participant IDs within the import file are now detected and reported separately from those that already are in the indexing queue
 * Both participant file pages accept the same two file formats, and the format is detected from the content of the file
-    * XML - every element called `participant` with the attributes `scheme` and `value`, no matter where in the document it appears. That covers the participant list export as well as the full Business Card export
-    * Text - one URI encoded participant ID per line (e.g. `iso6523-actorid-upis::9915:test`). Lines are trimmed, empty lines and lines starting with `#` are ignored
-* Added `PDIndexerManager.queueWorkItems (...)` to queue many participants at once. Queueing n participants scanned the re-index list and the dead list n times each and wrote one log line per participant, which made bulk imports unusable. Both lists are now scanned exactly once per bulk call
-* Added the button "Re-index all entries now" to the "Dead Index List" page, to move all dead entries back into the indexing queue. See [#89](https://github.com/phax/phoss-directory/issues/89)
+    * XML - every element called `participant` with the attributes `scheme` and `value`, no matter where in the document it appears.
+      That covers the participant list export as well as the full Business Card export
+    * Text - one URI encoded participant ID per line (e.g. `iso6523-actorid-upis::9915:test`).
+      Lines are trimmed, empty lines and lines starting with `#` are ignored
+* Added `PDIndexerManager.queueWorkItems (...)` to queue many participants at once.
+  Queueing n participants scanned the re-index list and the dead list n times each and wrote one log line per participant, which made bulk imports unusable.
+  Both lists are now scanned exactly once per bulk call
+* Added the button "Re-index all entries now" to the "Dead Index List" page, to move all dead entries back into the indexing queue.
+  See [#89](https://github.com/phax/phoss-directory/issues/89)
     * Each entry is queued with its original action type, so that the respective entry is also removed from the dead list
-* Fixed that on startup the persisted indexer work items were read and executed before the Business Card provider was set, so that all of them failed with "No BusinessCard Provider is present." and were moved to the re-index list. See [#90](https://github.com/phax/phoss-directory/issues/90)
+* Fixed that on startup the persisted indexer work items were read and executed before the Business Card provider was set, so that all of them failed with "No BusinessCard Provider is present." and were moved to the re-index list.
+  See [#90](https://github.com/phax/phoss-directory/issues/90)
     * The `PDIndexerManager` constructor no longer starts any indexing activity - the new method `PDIndexerManager.startIndexing ()` schedules the re-index job and reads the persisted work items, and it must be called after the Business Card provider was set
     * `startIndexing ()` throws an `IllegalStateException` if no Business Card provider is present, so that a wrong startup order cannot happen unnoticed
-* The export of all Business Cards and participants queries the search index only once per participant instead of once per participant and export format, reducing the number of index queries of a full export run by 75%. See [#88](https://github.com/phax/phoss-directory/issues/88)
+* The export of all Business Cards and participants queries the search index only once per participant instead of once per participant and export format, reducing the number of index queries of a full export run by 75%.
+  See [#88](https://github.com/phax/phoss-directory/issues/88)
     * All the export formats are now created in a single pass over the participants, so that each participant is read, parsed and converted to `PDStoredBusinessEntity` objects only once
     * **Backwards incompatible change**: the `ExportAllManager.writeFile*` methods were replaced by `ExportAllManager.exportAll (...)` that takes the export formats to be created
     * Added the interface `IExportAllHandler` and the base class `AbstractExportAllHandler` - one implementation per export format, all fed with the data of every participant
-    * Fixed that an export format that failed to be created was nevertheless uploaded to S3, overwriting the previously good file with a truncated one. Now only successfully created files are uploaded
+    * Fixed that an export format that failed to be created was nevertheless uploaded to S3, overwriting the previously good file with a truncated one.
+      Now only successfully created files are uploaded
     * The export status shown in the administration UI now contains the export progress and the name of the export format that is currently uploaded
 
 v0.17.1 - 2026-08-31
@@ -321,11 +377,13 @@ v0.17.0 - 2026-08-30
     * As a result `PDLuceneIndex` and `PDOpenSearchIndex` translate the queries with an exhaustive `switch` instead of a chain of `instanceof` checks, so that adding a new query type is a compile error in every implementation of `IPDIndex` instead of a runtime error in the one that was forgotten
     * The same applies to `EPDIndexQueryOccur` - adding a new occurrence is now a compile error in both implementations
 * The indexer work items are now handled by virtual threads instead of a fixed pool of 4 platform threads
-    * Added the new configuration property `indexer.maxparallel` to configure the number of work items that are handled in parallel. It defaults to `4`, so the load that the Directory puts on the SMPs of the network is unchanged unless the property is raised deliberately
+    * Added the new configuration property `indexer.maxparallel` to configure the number of work items that are handled in parallel.
+      It defaults to `4`, so the load that the Directory puts on the SMPs of the network is unchanged unless the property is raised deliberately
     * **Backwards incompatible change**: the constructor of `IndexerWorkItemQueue` takes the number of parallel work items as the second parameter
     * Added `IndexerWorkItemQueue.getMaxParallel ()`
     * Added `PDServerConfiguration.getIndexerMaxParallel ()` and the constant `PDServerConfiguration.DEFAULT_INDEXER_MAX_PARALLEL`
-    * Note: virtual threads are always daemon threads, whereas the previous indexer threads were not. `PDIndexerManager.close ()` stops the queue explicitly on shutdown, so the remaining work items are still persisted
+    * Note: virtual threads are always daemon threads, whereas the previous indexer threads were not.
+      `PDIndexerManager.close ()` stops the queue explicitly on shutdown, so the remaining work items are still persisted
     * The administration navbar shows the configured parallelism next to the index queue length
 * `PDIndexExecutor` translates `EIndexerWorkItemType` with an exhaustive `switch` expression, so that adding a new work item type is a compile error
 * Fixed that "Download results as XML" on the public search page ignored the maximum result count of the search (default 50, see the `max` query parameter) and exported all matching Business Cards instead
@@ -350,7 +408,9 @@ v0.16.0 - 2026-08-19
     * No functional change - the index content and all search results stay the same
 * The search index implementation is now pluggable and is selected via the new configuration property `searchindex.type` - see [docs/opensearch.md](docs/opensearch.md)
     * Each implementation registers itself via the new SPI interface `IPDIndexProviderSPI` and is resolved by the new class `PDIndexFactory`
-    * **Backwards incompatible change**: the Apache Lucene implementation was moved from `phoss-directory-indexer` to the new submodule `phoss-directory-indexer-lucene` (`searchindex.type=lucene`, still the default). The module `phoss-directory-indexer` contains no search index implementation anymore, so exactly one implementation submodule must be added to the classpath. `phoss-directory-publisher` depends on `phoss-directory-indexer-lucene`, so the default deployment is unchanged
+    * **Backwards incompatible change**: the Apache Lucene implementation was moved from `phoss-directory-indexer` to the new submodule `phoss-directory-indexer-lucene` (`searchindex.type=lucene`, still the default).
+      The module `phoss-directory-indexer` contains no search index implementation anymore, so exactly one implementation submodule must be added to the classpath.
+      `phoss-directory-publisher` depends on `phoss-directory-indexer-lucene`, so the default deployment is unchanged
 * Added the new submodule `phoss-directory-indexer-opensearch` containing `PDOpenSearchIndex`, an implementation of `IPDIndex` for AWS OpenSearch (`searchindex.type=opensearch`)
     * The OpenSearch endpoint is configured via the new properties starting with `opensearch.`
     * Supported authentication types are AWS Signature Version 4 (for managed AWS OpenSearch Service domains) and no authentication (for local testing) - HTTP basic authentication is not supported
@@ -385,7 +445,8 @@ v0.15.6 - 2026-05-18
 * Improved the verbosity and high-load handling of the internal scheduler - hoping we're capturing the underlying issue
 
 v0.15.5 - 2026-05-18
-* Added indexer shadowing support to replicate successful indexing requests to a downstream service (e.g. for PD2 migration). See the "Indexer Shadowing Configuration" section above for details
+* Added indexer shadowing support to replicate successful indexing requests to a downstream service (e.g. for PD2 migration).
+  See the "Indexer Shadowing Configuration" section above for details
 * Added `Cache-Control: max-age=86400` header on all `/export/*` redirect responses to improve cacheability
 * Added per-IP per-file rate limiting on export redirects (sliding 24h window, configurable via `export.limit.requestsperday`, default 3 requests)
 * Enabled S3 multipart uploads in `S3Helper`
@@ -423,7 +484,8 @@ v0.14.10 - 2025-12-30
 * The search result list details (like Name and Country) are now consistently aligned between the different participants
 * Added a small hint for invalid Belgian CBE numbers in the Participant Details
 * Fixed an error in the `directory-export-v3.xsd`
-* Implemented an initial version of the change log. See [#76](https://github.com/phax/phoss-directory/issues/76)
+* Implemented an initial version of the change log.
+  See [#76](https://github.com/phax/phoss-directory/issues/76)
 * Showing the current queue length in the title bar to more easily evaluate possible delays
 
 v0.14.9 - 2025-11-16
@@ -432,7 +494,8 @@ v0.14.9 - 2025-11-16
 
 v0.14.8 - 2025-11-13
 * Fixed an error, that document types were not correctly extracted, if the SMP response contains a percent encoded participant identifier (fixed in peppol-smp-client 12.1.2)
-* Trying to disable DNSJava caches. See [#77](https://github.com/phax/phoss-directory/issues/77)
+* Trying to disable DNSJava caches.
+  See [#77](https://github.com/phax/phoss-directory/issues/77)
 
 v0.14.7 - 2025-11-04
 * Created an updated XML Schema v3 for the XML export
@@ -477,7 +540,8 @@ v0.13.6 - 2025-05-14
 * The version of the exported files have changed, because the code list states were incorporated (XML: v2 -> v3; JSON: v1 -> v2)
 
 v0.13.5 - 2024-08-22
-* Added a CORS HTTP response header for the REST API. See [#68](https://github.com/phax/phoss-directory/issues/68)
+* Added a CORS HTTP response header for the REST API.
+  See [#68](https://github.com/phax/phoss-directory/issues/68)
 
 v0.13.4 - 2024-07-30
 * Updated to peppol-commons 9.5.0 with eDEC Code Lists v8.9
@@ -522,7 +586,8 @@ v0.11.1 - 2025-10-01
 * Removed the Twitter links
 * Added a BusinessCard JSON export
 * The export of data is constantly scheduled to 2am instead of startup time
-* Added a CORS HTTP response header for the REST API. See [#68](https://github.com/phax/phoss-directory/issues/68)
+* Added a CORS HTTP response header for the REST API.
+  See [#68](https://github.com/phax/phoss-directory/issues/68)
 
 v0.11.0 - 2022-12-19
 * Updated to Lucene 8.x
@@ -547,7 +612,9 @@ v0.10.1 - 2022-03-09
 * Added export of participant IDs with metadata
 
 v0.10.0 - 2022-03-06
-* Only the SP owning a Participant can delete it. That implies, that upon certificate change the simple deletion will not work. It is recommended to first index the participant, so that the new certificate is used, and than delete it with the new certificate.
+* Only the SP owning a Participant can delete it.
+  That implies, that upon certificate change the simple deletion will not work.
+  It is recommended to first index the participant, so that the new certificate is used, and than delete it with the new certificate.
 * Added an Admin page to manually delete a participant without an owner check
 * Showing metadata information on participant details, if the admin user is logged in
 * Removed the "SMP implementations" page
@@ -707,9 +774,11 @@ v0.6.2 - 2018-10-17
 * Removed the configuration item `sml.id` - either fixed SMP or all configured SMLs are queried upon indexing
 * Updated to Apache Lucene 7.5
 * Multilingual business entities are now supported via a new Business Card XML Schema - for Belgium
-* The query API response document layout for XML was changed. `name` has now multiplicity 1..n instead of 1..1.
-* The query API response document layout for JSON was changed. `name` is now an array instead of a `string`.
-* Multiple parallel queries on the PD are possible.  
+* The query API response document layout for XML was changed.
+  `name` has now multiplicity 1..n instead of 1..1.
+* The query API response document layout for JSON was changed.
+  `name` is now an array instead of a `string`.
+* Multiple parallel queries on the PD are possible. 
 
 v0.6.1 - 2018-06-04
 * Avoid potential exception on invalid input parameters
@@ -733,10 +802,12 @@ v0.6.0 - 2018-03-06
 * The PD client configuration now includes connection and request timeout, as well as proxy credentials
 
 v0.5.1 - 2017-07-21
-* Extended `PDClient` to explicitly support a configurable truststore. A default truststore for the current setup is included.
+* Extended `PDClient` to explicitly support a configurable truststore.
+  A default truststore for the current setup is included.
 * PD client https hostname verification can now be 
 * PD client has now a custom exception callback to catch exceptions in the operations and handle them outside the client.
-* Removed the JDK 6 PD client because the ECC certificates used are only supported by JDK 7 onwards. The old version is anyway in the Maven central repository.
+* Removed the JDK 6 PD client because the ECC certificates used are only supported by JDK 7 onwards.
+  The old version is anyway in the Maven central repository.
 
 v0.5.0 - 2017-07-12
 * Updated release for `https://directory.peppol.eu` and `https://test-directory.peppol.eu`
