@@ -72,7 +72,7 @@ RUN BLOCKED="$JAVA_HOME/lib/security/blocked.certs" && \
           '4B2460A466F95FD40113BCDCCA2CEB29B3B093921DE45474DA7DF48874C630B1' \
           '84112972B8E59D14560AE7E7119654474AAD119990CF3722BFC1E3B91615E1FD' >> "$BLOCKED"; }
 
-ENV CATALINA_OPTS="$CATALINA_OPTS -Djava.security.egd=file:/dev/urandom"
+ENV CATALINA_OPTS="-Djava.security.egd=file:/dev/urandom"
 
 # MinRAMPercentage - for low memory containers (<250MB)
 # MaxRAMPercentage - for large memory containers (>250MB)
