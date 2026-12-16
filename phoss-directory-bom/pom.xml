@@ -26,7 +26,7 @@
     <relativePath />
   </parent>
   <artifactId>phoss-directory-bom</artifactId>
-  <version>0.20.1-SNAPSHOT</version>
+  <version>0.20.1</version>
   <packaging>pom</packaging>
   <name>phoss-directory-bom</name>
   <description>Bill of Materials for all phoss-directory artifacts</description>
@@ -75,4 +75,8 @@
       </dependency>
     </dependencies>
   </dependencyManagement>
+
+  <scm>
+    <tag>phoss-directory-parent-pom-0.20.1</tag>
+  </scm>
 </project>
