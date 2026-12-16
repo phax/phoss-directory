@@ -134,8 +134,14 @@ The PD Publisher is the publicly accessible web site with listing and search fun
 
 # News and noteworthy
 
-v0.20.1 - work in progress
+v0.20.1 - 2026-12-16
 * Requires at least ph-commons 12.9.2
+* Updated to ph-web 11.5.2
+* Updated to ph-oton 10.9.0
+* Updated to ph-oton-bootstrap5 1.0.4
+* Updated to peppol-commons 13.3.0
+    * The SMP service group requests of the indexer no longer wait for an unlimited time if the SMP sends an HTTP `Retry-After` response header - a requested waiting time above 30 seconds now means no retry
+* Updated to peppol-shared-ui 0.12.0
 * The `Dockerfile-from-GitHub-Release` has no default version any more - the build argument `VERSION` is required (`docker/build-all.sh [version]` passes it); the WAR is downloaded with `ADD` instead of `wget`, and only the extracted WAR is copied into the image (previously the whole `/tmp` of the build stage)
 * The Docker image sets `-Djava.security.egd=file:/dev/urandom` and `-XX:InitialRAMPercentage=10 -XX:MinRAMPercentage=50 -XX:MaxRAMPercentage=80`
 * Added the health check `/ping` (answers `pong`) to the publisher; the Docker image uses it for its new `HEALTHCHECK`, and carries the OCI labels (`org.opencontainers.image.*`)
@@ -149,15 +155,11 @@ v0.20.1 - work in progress
 * Replaced the unmaintained `ratelimitj-inmemory` with the own class `SlidingWindowRateLimiter` from `peppol-shared-api` 0.12.0, which is now a dependency of `phoss-directory-publisher`
     * The search API rate limit is now checked against a real sliding window of 1 second (previously a 2 second window with twice the requests, so a burst of twice the configured requests per second could pass)
     * `SearchRateLimit.rateLimiter ()` now returns `IRateLimiter`
-* Updated to ph-web 11.5.2
-* Updated to ph-oton 10.9.0
-* Updated to ph-oton-bootstrap5 1.0.4
-* Updated to peppol-commons 13.3.0
-    * The SMP service group requests of the indexer no longer wait for an unlimited time if the SMP sends an HTTP `Retry-After` response header - a requested waiting time above 30 seconds now means no retry
-* Updated to peppol-shared-ui 0.12.0
+* Updated to eDEC Code Lists v9.8
 
 v0.20.0 - 2026-10-22
-* Extracted the client libraries `phoss-directory-client`, `phoss-directory-searchapi` and `phoss-directory-searchclient` into the new repository https://github.com/phax/peppol-directory-client, so that they no longer share the release cycle of the Directory server. They are continued there as v1.0.0, with the new Maven group ID `com.helger.peppol.directory` and renamed to `peppol-directory-client`, `peppol-directory-searchapi` and `peppol-directory-searchclient`.
+* Extracted the client libraries `phoss-directory-client`, `phoss-directory-searchapi` and `phoss-directory-searchclient` into the new repository https://github.com/phax/peppol-directory-client, so that they no longer share the release cycle of the Directory server.
+  They are continued there as v1.0.0, with the new Maven group ID `com.helger.peppol.directory` and renamed to `peppol-directory-client`, `peppol-directory-searchapi` and `peppol-directory-searchclient`.
   All package and class names are unchanged
     * SMP servers that import `com.helger:phoss-directory-parent-pom` as a BOM to resolve the version of `phoss-directory-client` need to import `com.helger.peppol.directory:peppol-directory-client-parent-pom` instead
     * This repository now only contains the modules that run inside the Directory server itself, so all of them are compiled for Java 25 and the POM property `java.version.server` was removed
@@ -292,7 +294,7 @@ v0.17.3 - 2026-09-05
       If a query consists of such search fields only, all clauses are combined as before, so that the ordering of these queries is unchanged
     * The set of matching entries is not affected by any of these changes - a mandatory clause selects the same documents no matter if it contributes to the score, and the added optional clauses can never add or remove a match.
       Both properties are asserted by the conformance test suite
-    * `IPDIndex.searchAll (...)` must now return the documents ordered by descending relevance, if a positive maximum result count is provided. 
+    * `IPDIndex.searchAll (...)` must now return the documents ordered by descending relevance, if a positive maximum result count is provided.
       Both the Apache Lucene and the AWS OpenSearch implementation already did that
 * The DataTables of the pages "Index Queue", "Re-Index List" and "Dead Index List" use server side pagination, so that only the rows of the currently displayed page are rendered
     * Previously every one of these tables was rendered as a whole and the result was kept in the session, which means the memory consumption was proportional to the number of entries times the number of logged in users
@@ -778,7 +780,7 @@ v0.6.2 - 2018-10-17
   `name` has now multiplicity 1..n instead of 1..1.
 * The query API response document layout for JSON was changed.
   `name` is now an array instead of a `string`.
-* Multiple parallel queries on the PD are possible. 
+* Multiple parallel queries on the PD are possible.
 
 v0.6.1 - 2018-06-04
 * Avoid potential exception on invalid input parameters
