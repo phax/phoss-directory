@@ -157,18 +157,36 @@ public final class ExportAllManager
     }
 
     // As S3 has no rename, we need to do copy and delete
-    // 1. Delete the original file, if it exists
-    S3Helper.deleteS3Object (sBucketName, sS3Filename);
-
-    // 2. copy the temp file to the new file
-    if (S3Helper.copyS3Object (sBucketName, sTempFilename, sS3Filename, aContentType, sContentDisposition).isFailure ())
+    // 1. Copy the temp file over the final file. S3 replaces the object only after the copy was
+    // completed. Therefore the previous version must not be deleted first - it stays available if the
+    // copy fails.
+    try
     {
-      LOGGER.error ("Failed to copy on S3 '" + sBucketName + "' / '" + sTempFilename + "' to '" + sS3Filename + "'");
+      if (S3Helper.copyS3Object (sBucketName, sTempFilename, sS3Filename, aContentType, sContentDisposition)
+                  .isFailure ())
+      {
+        LOGGER.error ("Failed to copy on S3 '" + sBucketName + "' / '" + sTempFilename + "' to '" + sS3Filename + "'");
+        return ESuccess.FAILURE;
+      }
+    }
+    catch (final RuntimeException ex)
+    {
+      // Don't propagate, so that the remaining export formats are still uploaded
+      LOGGER.error ("Failed to copy on S3 '" + sBucketName + "' / '" + sTempFilename + "' to '" + sS3Filename + "'",
+                    ex);
       return ESuccess.FAILURE;
     }
 
-    // 3. Delete the temp file
-    S3Helper.deleteS3Object (sBucketName, sTempFilename);
+    // 2. Delete the temp file
+    try
+    {
+      S3Helper.deleteS3Object (sBucketName, sTempFilename);
+    }
+    catch (final RuntimeException ex)
+    {
+      // The export itself is already in place and the next run overwrites the temp file
+      LOGGER.warn ("Failed to delete the temp file from S3 '" + sBucketName + "' / '" + sTempFilename + "'", ex);
+    }
     LOGGER.info ("Finished S3 uploading");
     return ESuccess.SUCCESS;
   }

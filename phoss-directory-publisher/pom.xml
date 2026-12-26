@@ -132,6 +132,11 @@
       <artifactId>s3-transfer-manager</artifactId>
       <version>${awssdk.version}</version>
     </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>netty-nio-client</artifactId>
+      <version>${awssdk.version}</version>
+    </dependency>
     
     <dependency>
       <groupId>jakarta.servlet</groupId>
