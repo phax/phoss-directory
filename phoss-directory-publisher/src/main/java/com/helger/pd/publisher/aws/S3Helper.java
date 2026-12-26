@@ -22,6 +22,7 @@ import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
 import java.security.spec.PKCS8EncodedKeySpec;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 
@@ -40,6 +41,7 @@ import com.helger.pd.indexer.settings.PDServerConfiguration;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.cloudfront.CloudFrontUtilities;
 import software.amazon.awssdk.services.cloudfront.model.CustomSignerRequest;
@@ -67,6 +69,15 @@ public final class S3Helper
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (S3Helper.class);
 
+  // When copying a large object, the SDK requests all parts at once, but only as many are processed in
+  // parallel as there are HTTP connections (50 by default). All other parts wait for a free
+  // connection. The SDK default of 10 seconds is too short for that, and as this timeout is not
+  // retried, a single part timing out fails the whole copy.
+  private static final Duration CONNECTION_ACQUISITION_TIMEOUT = Duration.ofMinutes (5);
+
+  // The SDK default is 8 MB, which means more than 2,600 parts for a 22 GB export
+  private static final long MULTIPART_PART_SIZE_BYTES = 64L * 1024 * 1024;
+
   // We run everything in EU West 1 (=Ireland)
   // Should be provided via EnvVar
 
@@ -92,7 +103,6 @@ public final class S3Helper
                            .endpointOverride (aEndpointOverride);
       aS3AsyncBuilder = S3AsyncClient.builder ()
                                      .region (Region.US_EAST_1)
-                                     .multipartEnabled (Boolean.TRUE)
                                      .credentialsProvider (StaticCredentialsProvider.create (AwsBasicCredentials.create ("test",
                                                                                                                          "test")))
                                      .endpointOverride (aEndpointOverride);
@@ -103,7 +113,7 @@ public final class S3Helper
     {
       LOGGER.info ("Configuring S3 for AWS mode");
       aS3Builder = S3Client.builder ().region (Region.EU_WEST_1);
-      aS3AsyncBuilder = S3AsyncClient.builder ().region (Region.EU_WEST_1).multipartEnabled (Boolean.TRUE);
+      aS3AsyncBuilder = S3AsyncClient.builder ().region (Region.EU_WEST_1);
       // Constant URL for local stuff
       S3_PUBLIC_URL = PDServerConfiguration.getS3WebsiteURLWithTrailingSlash ();
     }
@@ -111,9 +121,25 @@ public final class S3Helper
     S3_SYNC = aS3Builder.serviceConfiguration (S3Configuration.builder ()
                                                               .pathStyleAccessEnabled (Boolean.TRUE)
                                                               .build ()).build ();
-    S3_ASYNC = aS3AsyncBuilder.serviceConfiguration (S3Configuration.builder ()
-                                                                    .pathStyleAccessEnabled (Boolean.TRUE)
-                                                                    .build ()).build ();
+    S3_ASYNC = configureForLargeObjects (aS3AsyncBuilder).serviceConfiguration (S3Configuration.builder ()
+                                                                                               .pathStyleAccessEnabled (Boolean.TRUE)
+                                                                                               .build ()).build ();
+  }
+
+  /**
+   * Configure the async S3 client so that it can upload and copy multi-gigabyte objects reliably.
+   *
+   * @param aBuilder
+   *        The builder to modify. May not be <code>null</code>.
+   * @return The same builder as provided. Never <code>null</code>.
+   */
+  @NonNull
+  static S3AsyncClientBuilder configureForLargeObjects (@NonNull final S3AsyncClientBuilder aBuilder)
+  {
+    return aBuilder.multipartEnabled (Boolean.TRUE)
+                   .multipartConfiguration (x -> x.minimumPartSizeInBytes (Long.valueOf (MULTIPART_PART_SIZE_BYTES)))
+                   .httpClientBuilder (NettyNioAsyncHttpClient.builder ()
+                                                              .connectionAcquisitionTimeout (CONNECTION_ACQUISITION_TIMEOUT));
   }
 
   /**
